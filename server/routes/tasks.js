@@ -13,6 +13,10 @@ import {
 } from '../authorize/index.ts';
 import express from 'express';
 import * as db from '../db.js';
+// Eigener Eingriff (Ticket 10 der Familien-Map).
+import {
+  fanOutTaskReminders, dropInheritedTaskReminders, taskAuthorId,
+} from '../services/task-reminder-fanout.js';
 import { withTx } from '../db/tx.ts';
 import { sendDocumentDeletionConflict } from '../services/document-deletion-lock.js';
 import { assertDocumentLinkTargetsAvailable, documentViewer, sendDocumentLinkRefusal } from '../services/document-links.js';
@@ -341,9 +345,31 @@ function assigneeStrangers(userIds, stored = []) {
 }
 
 function setAssignments(d, taskId, userIds) {
+  // EIGENER EINGRIFF (Ticket 10 der Familien-Map). Vorher merken, wer
+  // zugewiesen WAR: wer herausfaellt, soll die geerbte Erinnerung wieder
+  // loswerden. Eine Meldung zu einer Aufgabe, die einen nichts mehr angeht,
+  // ist keine Hilfe.
+  const vorher = d.prepare('SELECT user_id FROM task_assignments WHERE task_id = ?')
+    .all(taskId).map((r) => r.user_id);
+
   d.prepare('DELETE FROM task_assignments WHERE task_id = ?').run(taskId);
   const ins = d.prepare('INSERT OR IGNORE INTO task_assignments (task_id, user_id) VALUES (?, ?)');
   for (const uid of userIds) ins.run(taskId, uid);
+
+  // DIE EINE STELLE FUER ALLE FUENF WEGE. Anlegen, Aendern, Duplizieren,
+  // naechstes Vorkommen einer Serie und Unteraufgabe laufen alle hier durch -
+  // deshalb steht das Nachziehen hier und nicht in den Routen.
+  try {
+    const jetzt   = new Set(userIds.map(Number));
+    const raus    = vorher.filter((id) => !jetzt.has(Number(id)));
+    const autorId = taskAuthorId(d, taskId);
+    dropInheritedTaskReminders(d, taskId, raus);
+    if (autorId != null) fanOutTaskReminders(d, taskId, autorId);
+  } catch (err) {
+    // Bewusst nicht durchgereicht: die Zuweisung selbst steht schon, und sie
+    // darf nicht daran scheitern, dass das Nachziehen schiefging.
+    log.error('Error fanning out task reminders:', err.message);
+  }
 }
 
 /**

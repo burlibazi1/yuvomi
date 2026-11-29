@@ -12,6 +12,8 @@ import * as v from '../api/formats.ts';
 import { validateRequest } from '../api/validate-request.ts';
 import { syncAllBirthdayReminders } from '../services/birthdays.js';
 import { fanOutEventReminders, eventAuthorId } from '../services/event-reminder-fanout.js';
+// Eigener Eingriff (Ticket 10 der Familien-Map): dieselbe Regel fuer Aufgaben.
+import { fanOutTaskReminders, taskAuthorId } from '../services/task-reminder-fanout.js';
 import {
   deniedModules,
   reminderTargetVisible,
@@ -45,6 +47,19 @@ export const VALID_ENTITY_TYPES = ['task', 'event', 'subscription', 'inventory_i
  * sonst eine Erinnerung setzt, setzt sie fuer sich.
  */
 function syncEventFanout(entityType, entityId, userId) {
+  // EIGENER EINGRIFF (Ticket 10 der Familien-Map): Der Verteiler kennt seit
+  // dem 29.11.2026 auch Aufgaben. Der Funktionsname bleibt, weil er an vier
+  // Aufrufstellen haengt - jede davon umzubenennen waere vier zusaetzliche
+  // Konfliktstellen bei jedem Rebase, fuer nichts als einen passenderen Namen.
+  if (entityType === 'task') {
+    try {
+      if (taskAuthorId(db.get(), entityId) !== userId) return;
+      fanOutTaskReminders(db.get(), entityId, userId);
+    } catch (err) {
+      log.error('Error fanning out task reminders:', err.message);
+    }
+    return;
+  }
   if (entityType !== 'event') return;
   try {
     if (eventAuthorId(db.get(), entityId) !== userId) return;
