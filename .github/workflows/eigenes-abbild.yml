@@ -1,0 +1,97 @@
+# Baut Sebis eigenes Yuvomi-Abbild und legt es in der GitHub Container Registry ab.
+#
+# Diese Datei gehoert NICHT zum Upstream. Sie heisst deshalb anders als
+# docker-publish.yml und liegt daneben: Bei jedem Rebase auf ein neues
+# Yuvomi-Release gibt es hier keinen Konflikt, weil Upstream diese Datei nicht
+# kennt. Upstreams eigener Workflow bleibt unveraendert liegen und ist in den
+# Einstellungen des Forks abgeschaltet - das ist eine Repo-Einstellung und
+# keine Dateiaenderung, ueberlebt also ebenfalls jeden Rebase.
+#
+# Gebaut wird nur der Branch "eigenes". Der sitzt auf einem Upstream-Release-Tag
+# und traegt Sebis Aenderungen obendrauf.
+#
+# Der Weg danach, auf dem NAS:
+#   cd /volume1/docker/familie && sudo docker compose pull && sudo docker compose up -d
+# Die Volumes daten/, sicherungen/ und module/ werden dabei nicht angefasst.
+
+name: Eigenes Abbild bauen
+
+on:
+  push:
+    branches: [eigenes]
+  # Von Hand ausloesbar, falls ein Bau zu wiederholen ist, ohne dass sich am
+  # Code etwas geaendert hat.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  abbild:
+    runs-on: ubuntu-latest
+    # Upstream misst 0,7 bis 3,1 Minuten. 30 ist reichlich Puffer.
+    timeout-minutes: 30
+
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v4
+
+      # Die Fassung steht in package.json und wandert mit jedem Rebase auf ein
+      # neues Release von selbst mit. Sie in den Abbild-Namen zu nehmen ist der
+      # Unterschied zwischen "2.94.0-eigen.3" und einem nackten Commit-Hash:
+      # Auf dem NAS sieht man dann im Compose, welches Yuvomi darunter steckt.
+      - name: Fassung aus package.json lesen
+        id: fassung
+        run: echo "wert=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      # Angemeldet wird mit dem Token, das GitHub dem Lauf selbst mitgibt. Es
+      # entsteht beim Start und verfaellt am Ende - kein eigenes Geheimnis.
+      - name: An ghcr.io anmelden
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Buildx einrichten
+        uses: docker/setup-buildx-action@v3
+
+      - name: Bauen und ablegen
+        id: bauen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          # Genau die Architektur des DS225+. Ohne diese Zeile baut der
+          # Leihrechner fuer sich selbst - hier zufaellig dasselbe, aber das
+          # soll nicht vom Zufall abhaengen.
+          platforms: linux/amd64
+          push: true
+          # Yuvomis Dockerfile erwartet den Commit als Build-Argument und
+          # schreibt ihn in den Service Worker. Ohne das meldet die App keine
+          # Build-Revision.
+          build-args: |
+            APP_BUILD_REVISION=${{ github.sha }}
+          # Zwei Namen auf dasselbe Abbild: Die Laufnummer macht den ersten
+          # dauerhaft eindeutig, der zweite zeigt immer auf den letzten Bau.
+          # Auf dem NAS wird der erste eingetragen, nie der zweite.
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ steps.fassung.outputs.wert }}-eigen.${{ github.run_number }}
+            ghcr.io/${{ github.repository }}:eigen-neueste
+          # Bewusst ohne Schichten-Cache, aus Upstreams eigener Begruendung
+          # (#2635): Was die Familie auf dem NAS festnagelt, soll aus genau
+          # diesem Quellstand gebaut sein und nicht teilweise aus einem
+          # frueheren Lauf. Kostet rund drei Minuten je Bau - zweimal die Woche
+          # ist das nichts gegen die Frage, woher eine Schicht eigentlich kam.
+          no-cache: true
+          # Ein einfaches Manifest statt eines Index: Dann ist der Digest unten
+          # genau der des Abbilds, und das Festnageln im Compose ist eindeutig.
+          provenance: false
+          sbom: false
+
+      # Die beiden Zeilen, die danach auf dem NAS gebraucht werden. Spart das
+      # Zusammensuchen von Tag und Digest aus der Registry-Oberflaeche.
+      - name: Zeile fuer das NAS ausgeben
+        run: |
+          echo "Fuer /volume1/docker/familie/docker-compose.yml:"
+          echo "    image: ghcr.io/${{ github.repository }}:${{ steps.fassung.outputs.wert }}-eigen.${{ github.run_number }}@${{ steps.bauen.outputs.digest }}"
