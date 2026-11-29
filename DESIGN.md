@@ -7,7 +7,7 @@ colors:
   accent-violet-dark: "#A78BFA"
   accent-light: "#F3EFFE"
   brand-mark-from: "#8B5CF6"
-  grouped-bg: "#F5F3ED"
+  grouped-bg: "#EFF3FF"
   surface: "#FFFFFF"
   surface-dark: "#2B2825"
   surface-3: "#EDEAE3"

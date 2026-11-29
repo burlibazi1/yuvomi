@@ -71,7 +71,7 @@
    * -------------------------------------------------------- */
   --_neutral-50:  #FBFAF7;
   --neutral-50:   var(--_neutral-50);
-  --_neutral-100: #F5F3ED;   /* Grouped Background — warmes Papier, L=0.8962 */
+  --_neutral-100: #EFF3FF;   /* Grouped Background — kuehles Papier, L=0.8967 (eigen; Upstream: #F5F3ED warmes Papier, L=0.8962). Luminanz bewusst NICHT unterschritten: jeder gemessene Kontrast der Datei bleibt damit mindestens so gut wie vorher. */
   --neutral-100:  var(--_neutral-100);
   --_neutral-150: #EDEAE3;   /* Inset-Well — 1.20:1 unter Weiß */
   --neutral-150:  var(--_neutral-150);
@@ -2460,7 +2460,7 @@
     --_neutral-600: #B4AEA5;   /* WCAG AA: 6.66:1 auf --color-surface, 5.69:1 auf -raised */
     --_neutral-700: #CBC5BC;
     --_neutral-800: #E7E2DA;
-    --_neutral-900: #F5F3ED;
+    --_neutral-900: #EFF3FF;
     --_neutral-950: #FBFAF7;
 
     --_color-surface:          #2B2825;
@@ -2756,7 +2756,7 @@
     --_neutral-600: #B4AEA5;   /* WCAG AA: 6.66:1 auf --color-surface, 5.69:1 auf -raised */
     --_neutral-700: #CBC5BC;
     --_neutral-800: #E7E2DA;
-    --_neutral-900: #F5F3ED;
+    --_neutral-900: #EFF3FF;
     --_neutral-950: #FBFAF7;
 
     /* Semantische Aliase folgen automatisch via var(--neutral-*) */

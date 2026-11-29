@@ -525,9 +525,9 @@ app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
     // wieder eine Ansage und nicht dasselbe.
     // theme_color/background_color muessen mit public/manifest.json und den
     // theme-color-Metas in index.html zusammenbleiben: der App-Grund
-    // (#F5F3ED = --neutral-100, warmes Papier).
-    theme_color: '#F5F3ED',
-    background_color: '#F5F3ED',
+    // (#EFF3FF = --neutral-100, kuehles Papier; Upstream: #F5F3ED).
+    theme_color: '#EFF3FF',
+    background_color: '#EFF3FF',
     lang: 'de-DE',
     categories: ['productivity', 'lifestyle'],
     icons: [
